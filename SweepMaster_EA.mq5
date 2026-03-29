@@ -643,7 +643,7 @@ bool AICheckSignal(int dir, double entry, double sl, double tp)
       "JSON only: {\\\"decision\\\":\\\"TAKE/SKIP\\\",\\\"confidence\\\":<50-99>,\\\"reason\\\":\\\"<10 words>\\\"}",
       signalType, entry, sl, tp, rr,
       g_asianLow, g_asianHigh, g_asianMid,
-      g_sweepType, g_sweepExtreme, atr,
+      g_sweepTypeA, g_sweepExtremeA, atr,
       balance, g_tradesToday, winRate, g_statTrades,
       barCtx
    );
@@ -1215,7 +1215,7 @@ void PanelUpdate()
    ObjectSetString(0, PFX"m_av", OBJPROP_TEXT, "$" + DoubleToString(g_lastATR, 2));
    ObjectSetString(0, PFX"m_sv", OBJPROP_TEXT, g_sessionName);
 
-   string rangeStr = g_rangeValid ?
+   string rangeStr = g_asianOK ?
       StringFormat("%.1f — %.1f ($%.1f)", g_asianLow, g_asianHigh, g_asianHigh - g_asianLow) : "—";
    ObjectSetString(0, PFX"m_rv", OBJPROP_TEXT, rangeStr);
    ObjectSetString(0, PFX"m_gv", OBJPROP_TEXT, g_lastSignal);
