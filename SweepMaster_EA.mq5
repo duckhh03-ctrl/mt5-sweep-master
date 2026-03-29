@@ -187,6 +187,9 @@ int OnInit()
    g_peakBalance = AccountInfoDouble(ACCOUNT_BALANCE);
    g_dayStartBalance = g_peakBalance;
 
+   // Load brain intelligence (persists across restarts)
+   LoadBrainState();
+
    if(InpShowPanel) PanelCreate();
    LoadStats();
 
@@ -726,12 +729,16 @@ TradeRecord g_history[30];
 int g_histCount = 0;
 int g_histIdx = 0;
 
-// Learned params (adjusted by AI)
+// Learned params (adjusted by AI, saved to file)
 double g_learnedMinSweep = 0;       // 0 = use input default
 double g_learnedConfirmBody = 0;
 double g_learnedSLBuffer = 0;
 string g_learnedBlacklist = "";     // Comma-separated hours
 double g_learnedRiskMult = 1.0;     // Multiplier for risk
+double g_learnedSLMult = 1.0;       // SL adjustment multiplier
+double g_learnedTPMult = 1.0;       // TP adjustment multiplier
+int    g_brainVersion = 1;
+int    g_totalTradesLearned = 0;
 
 void RecordClosedTrade(string dir, double entry, double close_p, double pnl,
                         double sl_dist, double tp_dist, int hour, string setup)
@@ -758,6 +765,54 @@ void RecordClosedTrade(string dir, double entry, double close_p, double pnl,
    // Trigger AI learning every 5 closed trades
    if(g_histCount >= 5 && g_histIdx % 5 == 0)
       AILearnFromHistory();
+}
+
+// ── BRAIN PERSISTENCE (save/load learned params to file) ──
+void SaveBrainState()
+{
+   string filename = "SweepMaster_brain.csv";
+   int handle = FileOpen(filename, FILE_WRITE|FILE_CSV|FILE_COMMON, ',');
+   if(handle == INVALID_HANDLE) return;
+   FileWrite(handle, "param", "value");
+   FileWrite(handle, "version", IntegerToString(g_brainVersion));
+   FileWrite(handle, "total_learned", IntegerToString(g_totalTradesLearned));
+   FileWrite(handle, "min_sweep", DoubleToString(g_learnedMinSweep, 2));
+   FileWrite(handle, "confirm_body", DoubleToString(g_learnedConfirmBody, 3));
+   FileWrite(handle, "sl_buffer", DoubleToString(g_learnedSLBuffer, 2));
+   FileWrite(handle, "risk_mult", DoubleToString(g_learnedRiskMult, 2));
+   FileWrite(handle, "sl_mult", DoubleToString(g_learnedSLMult, 3));
+   FileWrite(handle, "tp_mult", DoubleToString(g_learnedTPMult, 3));
+   FileWrite(handle, "blacklist", g_learnedBlacklist);
+   FileClose(handle);
+   PrintFormat("💾 Brain v%d saved (%d trades learned)", g_brainVersion, g_totalTradesLearned);
+}
+
+void LoadBrainState()
+{
+   string filename = "SweepMaster_brain.csv";
+   int handle = FileOpen(filename, FILE_READ|FILE_CSV|FILE_COMMON, ',');
+   if(handle == INVALID_HANDLE) {
+      Print("🧠 No saved brain — starting fresh");
+      return;
+   }
+   FileReadString(handle); FileReadString(handle); // Skip header
+   while(!FileIsEnding(handle)) {
+      string param = FileReadString(handle);
+      string value = FileReadString(handle);
+      if(param == "version")        g_brainVersion = (int)StringToInteger(value);
+      if(param == "total_learned")  g_totalTradesLearned = (int)StringToInteger(value);
+      if(param == "min_sweep")      g_learnedMinSweep = StringToDouble(value);
+      if(param == "confirm_body")   g_learnedConfirmBody = StringToDouble(value);
+      if(param == "sl_buffer")      g_learnedSLBuffer = StringToDouble(value);
+      if(param == "risk_mult")      g_learnedRiskMult = StringToDouble(value);
+      if(param == "sl_mult")        g_learnedSLMult = StringToDouble(value);
+      if(param == "tp_mult")        g_learnedTPMult = StringToDouble(value);
+      if(param == "blacklist")      g_learnedBlacklist = value;
+   }
+   FileClose(handle);
+   PrintFormat("🧠 Brain v%d loaded (%d trades learned) SL×%.2f TP×%.2f Risk×%.1f",
+               g_brainVersion, g_totalTradesLearned,
+               g_learnedSLMult, g_learnedTPMult, g_learnedRiskMult);
 }
 
 void SaveTradeCSV(string dir, double entry, double close_p, double pnl,
@@ -895,6 +950,11 @@ void AILearnFromHistory()
          PrintFormat("  → blacklist: %s", g_learnedBlacklist);
       }
    }
+
+   // Update counters and save
+   g_brainVersion++;
+   g_totalTradesLearned = g_histCount;
+   SaveBrainState();
 
    // Notes
    int ntPos = StringFind(raw, "notes");

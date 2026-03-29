@@ -2,7 +2,14 @@ __pycache__/
 *.pyc
 .env
 *.log
-data/ai_memory.json
+.DS_Store
+
+# Private (account-specific, do NOT share)
+data/brain/trade_history.json
 data/trade_log.json
 data/session_breakout_history.json
-.DS_Store
+data/ai_memory.json
+
+# INTELLIGENCE (shared, DO sync to GitHub)
+# data/brain/learned_rules.json   ← TRACKED — brain intelligence
+# data/brain/calibration.json     ← TRACKED — confidence accuracy

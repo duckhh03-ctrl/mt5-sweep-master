@@ -107,21 +107,42 @@ class TradeDNA:
 class BrainMemory:
     """
     Persistent memory cho Brain.
-    Lưu: trade history với DNA, learned rules, calibration data.
+
+    2 loại data:
+    1. INTELLIGENCE (shared → sync GitHub)
+       - learned_rules.json: rules, patterns, multipliers
+       - calibration.json: confidence accuracy
+       → Account mới thừa hưởng toàn bộ trí tuệ đã học
+
+    2. TRADE HISTORY (private → local only)
+       - trade_history.json: trades cụ thể từng account
+       → Không share (mỗi account trades khác nhau)
     """
 
     def __init__(self):
         os.makedirs(BRAIN_DIR, exist_ok=True)
+
+        # PRIVATE (local only, per-account)
         self.history_file = BRAIN_DIR / "trade_history.json"
+
+        # INTELLIGENCE (shared, sync to GitHub)
         self.rules_file = BRAIN_DIR / "learned_rules.json"
         self.calibration_file = BRAIN_DIR / "calibration.json"
 
         self.history: List[dict] = self._load(self.history_file, [])
         self.rules: dict = self._load(self.rules_file, self._default_rules())
         self.calibration: dict = self._load(self.calibration_file, {
-            "confidence_buckets": {},  # "70-80": {"predicted": 10, "actual_wins": 7}
-            "daily_predictions": [],   # Track morning prediction accuracy
+            "confidence_buckets": {},
+            "daily_predictions": [],
         })
+
+        # Log brain version on load
+        v = self.rules.get("version", 1)
+        trades_learned = self.rules.get("total_trades_learned", 0)
+        print(f"🧠 Brain v{v} loaded | {trades_learned} trades learned | "
+              f"SL×{self.rules.get('optimal_sl_mult', 1.0)} "
+              f"TP×{self.rules.get('optimal_tp_mult', 1.0)} "
+              f"Risk×{self.rules.get('risk_multiplier', 1.0)}")
 
     def _load(self, path, default):
         if path.exists():
@@ -170,7 +191,6 @@ class BrainMemory:
     def add_trade(self, trade: dict):
         """Add completed trade with DNA."""
         self.history.append(trade)
-        # Keep last 100
         self.history = self.history[-100:]
         self._save(self.history_file, self.history)
 
@@ -182,6 +202,9 @@ class BrainMemory:
             self.rules["hour_stats"][hour]["wins"] += 1
         else:
             self.rules["hour_stats"][hour]["losses"] += 1
+
+        # Track total trades learned (across ALL accounts, ALL time)
+        self.rules["total_trades_learned"] = self.rules.get("total_trades_learned", 0) + 1
         self.save_rules()
 
     def update_calibration(self, predicted_conf: float, actual_win: bool):
